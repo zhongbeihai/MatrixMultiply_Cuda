@@ -29,6 +29,6 @@ __global__ void matMul(int N, _FTYPE_ *C, _FTYPE_ *A, _FTYPE_ *B) {
 #else
 //You should be changing the kernel here for the non naive implementation.
 __global__ void matMul(int N, _FTYPE_ *C, _FTYPE_ *A, _FTYPE_ *B) {
-    matMul_sm(int N, _FTYPE_ *C, _FTYPE_ *A, _FTYPE_ *B)
+    matMul_sm(int N, _FTYPE_ *C, _FTYPE_ *A, _FTYPE_ *B);
 }
 #endif
