@@ -1,7 +1,7 @@
 /**
 
 */
-__global__ void matMul(int N, _FTYPE_ *C, _FTYPE_ *A, _FTYPE_ *B) {
+__global__ void matMul_sm(int N, _FTYPE_ *C, _FTYPE_ *A, _FTYPE_ *B) {
     __shared__ _FTYPE_ As[TW][TW], Bs[TW][TW];
 
     int tx = threadIdx.x;
