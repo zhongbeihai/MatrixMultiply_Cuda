@@ -56,17 +56,18 @@ __global__ void matMul(int N, _FTYPE_ *C, _FTYPE_ *A, _FTYPE_ *B) {
 
     int I = by * TILESCALE_M + ty;
     int J = bx * TILESCALE_N + tx;
+    _FTYPE_ Cij = 0;
 
     if((I < N) && (J < N)){
-        _FTYPE_ Cij = 0;
         for (unsigned int kk = 0; kk < N/TILESCALE_K; kk++) {
-            _FTYPE_ A_shared[ty][tx] = A[I * N + kk*TILESCALE_K + tx];
-            _FTYPE_ B_shared[ty][tx] = B[(kk*TILESCALE_K + ty) * N + J];
+            A_shared[ty][tx] = A[I * N + kk*TILESCALE_K + tx];
+            B_shared[ty][tx] = B[(kk*TILESCALE_K + ty) * N + J];
             __syncthreads();
             for (unsigned int k = 0; k < TILESCALE_K; k++) {
                 Cij += A_shared[ty][k] * B_shared[k][tx];
             }
             __syncthreads();
+        }
         C[I * N + J] = Cij;
     }
 }
