@@ -45,9 +45,10 @@ __global__ void matMul(int N, _FTYPE_ *C, _FTYPE_ *A, _FTYPE_ *B) {
 // }
 
 __global__ void matMul(int N, _FTYPE_ *C, _FTYPE_ *A, _FTYPE_ *B) {
-//local shared memory
-    __shared__ _FTYPE_ A_shared[TILESCALE_M][TILESCALE_K];
-    __shared__ _FTYPE_ B_shared[TILESCALE_K][TILESCALE_N];
+    //dynamic shared memory
+    extern __shared__ _FTYPE_ shared_mem[];
+    _FTYPE_ (*A_shared)[TILESCALE_K] = (_FTYPE_ (*)[TILESCALE_K])shared_mem;
+    _FTYPE_ (*B_shared)[TILESCALE_N] = (_FTYPE_ (*)[TILESCALE_N])(shared_mem + TILESCALE_M * TILESCALE_K);
 
     int tx = threadIdx.x;
     int ty = threadIdx.y;
@@ -57,7 +58,7 @@ __global__ void matMul(int N, _FTYPE_ *C, _FTYPE_ *A, _FTYPE_ *B) {
     int I = by * TILESCALE_M + ty;
     int J = bx * TILESCALE_N + tx;
     _FTYPE_ Cij = 0;
-
+    // calculate block by block
     if((I < N) && (J < N)){
         for (unsigned int kk = 0; kk < N/TILESCALE_K; kk++) {
             A_shared[ty][tx] = A[I * N + kk*TILESCALE_K + tx];
