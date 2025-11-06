@@ -37,24 +37,69 @@ __global__ void matMul(int N, _FTYPE_ *C, _FTYPE_ *A, _FTYPE_ *B) {
     int tx = threadIdx.x, ty = threadIdx.y;
     int bx = blockIdx.x, by = blockIdx.y;
 
-    int row = by * BLOCKSIZE + ty;
-    int col = bx * BLOCKSIZE + tx;
+    int blockRow = by * BLOCKSIZE;
+    int blockCol = bx * BLOCKSIZE;
+    int threadRow0 = blockRow + ty * TM;
+    int threadCol0 = blockCol + tx * TN;
 
-    _FTYPE_ Cij = (_FTYPE_)0;
+    _FTYPE_ c[TM][TN] = {0.0};
+    _FTYPE_ aReg[TM] = {0.0};
+    _FTYPE_ bReg[TN] = {0.0};
+
     for (int kk = 0; kk < (N + BLOCKSIZE - 1) / BLOCKSIZE ; kk++){
-        int a_col = kk * BLOCKSIZE + tx, b_row = kk * BLOCKSIZE + ty;
+        int a_col = kk * BLOCKSIZE, b_row = kk * BLOCKSIZE;
 
-        As[ty* BLOCKSIZE + tx] =  (row < N && a_col < N) ? A[row * N + a_col] : 0;
-        Bs[ty* BLOCKSIZE + tx] =  (b_row < N && col < N) ? B[b_row * N + col] : 0;
+        for (int r = ty; r < BLOCKSIZE; r += (BLOCKSIZE / TM)) {
+            for (int ccol = tx; ccol < BLOCKSIZE; ccol += (BLOCKSIZE / TN)) {
+                // A[r, ccol]
+                int aRow = blockRow + r;
+                int aCol = a_col + ccol;
+                As[r * BLOCKSIZE + ccol] =
+                    (aRow < N && aCol < N) ? A[aRow * N + aCol] : (_FTYPE_)0;
+
+                int bRow = b_row + r;
+                int bCol = blockCol + ccol;
+                Bs[r * BLOCKSIZE + ccol] =
+                    (bRow < N && bCol < N) ? B[bRow * N + bCol] : (_FTYPE_)0;
+            }
+        }
         __syncthreads();
 
         #pragma unroll
-        for(int i = 0; i < BLOCKSIZE; i++){
-            Cij += As[ty * BLOCKSIZE + i] * Bs[i * BLOCKSIZE + tx];
+        for (int k = 0; k < BLOCKSIZE; ++k) {
+
+            #pragma unroll
+            for (int mi = 0; mi < TM; ++mi) {
+                int r = (ty * TM + mi);
+                aReg[mi] = As[r * BLOCKSIZE + k];
+            }
+
+            #pragma unroll
+            for (int nj = 0; nj < TN; ++nj) {
+                int ccol = (tx * TN + nj);
+                bReg[nj] = Bs[k * BLOCKSIZE + ccol];
+            }
+
+            #pragma unroll
+            for (int mi = 0; mi < TM; ++mi) {
+                #pragma unroll
+                for (int nj = 0; nj < TN; ++nj) {
+                    c[mi][nj] = fmaf(aReg[mi], bReg[nj], c[mi][nj]);
+                }
+            }
         }
-        __syncthreads();
+        __syncthreads(); 
     }
 
-    if (row < N && col < N) C[row * N + col] = Cij;
+    #pragma unroll
+    for (int mi = 0; mi < TM; ++mi) {
+        int gr = threadRow0 + mi;
+        if (gr >= N) continue;
+        #pragma unroll
+        for (int nj = 0; nj < TN; ++nj) {
+            int gc = threadCol0 + nj;
+            if (gc < N) C[gr * N + gc] = c[mi][nj];
+        }
+    }
 }
 #endif
