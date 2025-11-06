@@ -32,6 +32,7 @@ __global__ void matMul(int N, _FTYPE_ *C, _FTYPE_ *A, _FTYPE_ *B) {
     // extern __shared__ _FTYPE_ As[BLOCKSIZE][BLOCKSIZE], Bs[BLOCKSIZE][BLOCKSIZE];
     extern __shared__ _FTYPE_ sharedmm[];
     _FTYPE_ *As = sharedmm;
+    const int STRIDE_B = BLOCKSIZE + 1;
     _FTYPE_ *Bs = sharedmm + BLOCKSIZE * BLOCKSIZE;
 
     int tx = threadIdx.x, ty = threadIdx.y;
@@ -50,8 +51,8 @@ __global__ void matMul(int N, _FTYPE_ *C, _FTYPE_ *A, _FTYPE_ *B) {
         int a_col = kk * BLOCKSIZE, b_row = kk * BLOCKSIZE;
 
         for (int r = ty; r < BLOCKSIZE; r += (BLOCKSIZE / TM)) {
+            #pragma unroll
             for (int ccol = tx; ccol < BLOCKSIZE; ccol += (BLOCKSIZE / TN)) {
-                // A[r, ccol]
                 int aRow = blockRow + r;
                 int aCol = a_col + ccol;
                 As[r * BLOCKSIZE + ccol] =
@@ -59,7 +60,7 @@ __global__ void matMul(int N, _FTYPE_ *C, _FTYPE_ *A, _FTYPE_ *B) {
 
                 int bRow = b_row + r;
                 int bCol = blockCol + ccol;
-                Bs[r * BLOCKSIZE + ccol] =
+                Bs[r * STRIDE_B + ccol] =                    
                     (bRow < N && bCol < N) ? B[bRow * N + bCol] : (_FTYPE_)0;
             }
         }
@@ -77,7 +78,7 @@ __global__ void matMul(int N, _FTYPE_ *C, _FTYPE_ *A, _FTYPE_ *B) {
             #pragma unroll
             for (int nj = 0; nj < TN; ++nj) {
                 int ccol = (tx * TN + nj);
-                bReg[nj] = Bs[k * BLOCKSIZE + ccol];
+                bReg[nj] = Bs[k * STRIDE_B + ccol];
             }
 
             #pragma unroll
