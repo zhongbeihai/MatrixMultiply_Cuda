@@ -28,32 +28,33 @@ __global__ void matMul(int N, _FTYPE_ *C, _FTYPE_ *A, _FTYPE_ *B) {
 
 #else
 //You should be changing the kernel here for the non naive implementation.
-__global__ void matMul_sm(int N, _FTYPE_ *C, _FTYPE_ *A, _FTYPE_ *B) {
-    __shared__ _FTYPE_ As[TW][TW], Bs[TW][TW];
+__global__ void matMul(int N, _FTYPE_ *C, _FTYPE_ *A, _FTYPE_ *B) {
+    // extern __shared__ _FTYPE_ As[BLOCKSIZE][BLOCKSIZE], Bs[BLOCKSIZE][BLOCKSIZE];
+    extern __shared__ _FTYPE_ sharedmm[];
+    _FTYPE_ *As = sharedmm;
+    _FTYPE_ *Bs = sharedmm + BLOCKSIZE * BLOCKSIZE;
 
-    int tx = threadIdx.x;
-    int ty = threadIdx.y;
-    int bx = blockIdx.x;
-    int by = blockIdx.y;
+    int tx = threadIdx.x, ty = threadIdx.y;
+    int bx = blockIdx.x, by = blockIdx.y;
 
-    int row = by * TW + ty; // this thread computes C[row, col]
-    int col = bx * TW + tx;
+    int row = by * BLOCKSIZE + ty;
+    int col = bx * BLOCKSIZE + tx;
 
-    _FTYPE_ c = (_FTYPE_)0;
-    for (int kk = 0; kk < (N + TW - 1) / TW ; kk++){
-        int a_col = kk * TW + tx, b_row = kk * TW + ty;
+    _FTYPE_ Cij = (_FTYPE_)0;
+    for (int kk = 0; kk < (N + BLOCKSIZE - 1) / BLOCKSIZE ; kk++){
+        int a_col = kk * BLOCKSIZE + tx, b_row = kk * BLOCKSIZE + ty;
 
-        As[ty][tx] =  (row < N && a_col < N) ? A[row * N + a_col] : 0;
-        Bs[ty][tx] =  (b_row < N && col < N) ? B[b_row * N + col] : 0;
+        As[ty* BLOCKSIZE + tx] =  (row < N && a_col < N) ? A[row * N + a_col] : 0;
+        Bs[ty* BLOCKSIZE + tx] =  (b_row < N && col < N) ? B[b_row * N + col] : 0;
         __syncthreads();
 
         #pragma unroll
-        for(int i = 0; i < TW; i++){
-            c += As[ty][i] * Bs[i][tx];
+        for(int i = 0; i < BLOCKSIZE; i++){
+            Cij += As[ty * BLOCKSIZE + i] * Bs[i * BLOCKSIZE + tx];
         }
         __syncthreads();
     }
 
-    if (row < N && col < N) C[row * N + col] = c;
+    if (row < N && col < N) C[row * N + col] = Cij;
 }
 #endif

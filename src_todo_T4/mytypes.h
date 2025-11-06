@@ -15,7 +15,7 @@
 #define TILEDIM_M 1 // Enter your own values
 #define TILEDIM_N 1 // Enter your own values
 
-#define TW 16 // TW x TW in a block
+#define BLOCKSIZE 32 // TW x TW in a block
 
 // matrix A loads
 // with warps along the horiziontal axis (K)
