@@ -17,18 +17,18 @@
 // }
 
 
-// void setGrid(int n, dim3& blockDim, dim3& gridDim) {
-//     blockDim.x = BLOCKSIZE;
-//     blockDim.y = BLOCKSIZE;
-
-//     gridDim.x = (n + BLOCKSIZE - 1) / BLOCKSIZE;
-//     gridDim.y = (n + BLOCKSIZE - 1) / BLOCKSIZE;
-// }
-
 void setGrid(int n, dim3& blockDim, dim3& gridDim) {
-    blockDim.x = BLOCKSIZE / TN;
-    blockDim.y = BLOCKSIZE / TM;
+    blockDim.x = BLOCKSIZE;
+    blockDim.y = BLOCKSIZE;
 
     gridDim.x = (n + BLOCKSIZE - 1) / BLOCKSIZE;
     gridDim.y = (n + BLOCKSIZE - 1) / BLOCKSIZE;
 }
+
+// void setGrid(int n, dim3& blockDim, dim3& gridDim) {
+//     blockDim.x = BLOCKSIZE / TN;
+//     blockDim.y = BLOCKSIZE / TM;
+
+//     gridDim.x = (n + BLOCKSIZE - 1) / BLOCKSIZE;
+//     gridDim.y = (n + BLOCKSIZE - 1) / BLOCKSIZE;
+// }

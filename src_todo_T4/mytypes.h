@@ -15,9 +15,8 @@
 #define TILEDIM_M 1 // Enter your own values
 #define TILEDIM_N 1 // Enter your own values
 
-#define BLOCKSIZE 32 // TW x TW in a block
-#define TM 2
-#define TN 2
+#define BLOCKSIZE 32 // big block size
+#define TW  4// small tile
 // matrix A loads
 // with warps along the horiziontal axis (K)
 // so to get good coalescaed loads, we want TILEDIM_K to be >= 32
