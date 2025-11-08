@@ -87,22 +87,22 @@ __global__ void matMul(int N, _FTYPE_ *C, _FTYPE_ *A, _FTYPE_ *B) {
             }
 
             #pragma unroll
-            for (int nj = 0; nj < TILEDIM_M; ++nj) {
+            for (int nj = 0; nj < TILEDIM_N; ++nj) {
                 bReg[nj] = Bs[kk * TILESCALE_N + (tx * TILEDIM_N + nj)];
             }
             #pragma unroll
             for (int mi = 0; mi < TILEDIM_M; ++mi) {
                 #pragma unroll
                 for (int nj = 0; nj < TILEDIM_N; ++nj) {
-                    cReg[mi][nj] = fmaf(aReg[mi], bReg[nj], cReg[mi][nj]);
+                    cReg[mi][nj] += aReg[mi] * bReg[nj];
                 }
             }
-        
+        }
         __syncthreads();
     }
     #pragma unroll
     for (int mi = 0; mi < TILEDIM_M; ++mi) {
-        int gr = + + mi;
+        int gr = threadRow0 + mi;
         if (gr >= N) continue;
         #pragma unroll
         for (int nj = 0; nj < TILEDIM_N; ++nj) {
