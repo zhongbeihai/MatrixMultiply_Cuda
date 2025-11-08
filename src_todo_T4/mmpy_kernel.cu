@@ -39,8 +39,11 @@ __global__ void matMul(int N, _FTYPE_ *C, _FTYPE_ *A, _FTYPE_ *B) {
 
     int blockRow = by * TILESCALE_M;
     int blockCol = bx * TILESCALE_N;
-    int threadRow0 = blockRow + ty * TILEDIM_M;
+    // int threadRow0 = blockRow + ty * TILEDIM_M;
+    // int threadCol0 = blockCol + tx * TILEDIM_N;
+    int threadRow0 = blockRow + tx * TILEDIM_M;
     int threadCol0 = blockCol + tx * TILEDIM_N;
+    
 
     _FTYPE_ c[TILEDIM_M][TILEDIM_N] = {0.0};
     _FTYPE_ aReg[TILEDIM_M] = {0.0};
@@ -92,7 +95,7 @@ __global__ void matMul(int N, _FTYPE_ *C, _FTYPE_ *A, _FTYPE_ *B) {
 
     #pragma unroll
     for (int mi = 0; mi < TILEDIM_M; ++mi) {
-        int gr = threadRow0 + mi;
+        int gr = + + mi;
         if (gr >= N) continue;
         #pragma unroll
         for (int nj = 0; nj < TILEDIM_N; ++nj) {
