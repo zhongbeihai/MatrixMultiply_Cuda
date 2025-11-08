@@ -39,60 +39,67 @@ __global__ void matMul(int N, _FTYPE_ *C, _FTYPE_ *A, _FTYPE_ *B) {
 
     int blockRow = by * TILESCALE_M;
     int blockCol = bx * TILESCALE_N;
-    // int threadRow0 = blockRow + ty * TILEDIM_M;
-    // int threadCol0 = blockCol + tx * TILEDIM_N;
-    int threadRow0 = blockRow + tx * TILEDIM_M;
+    int threadRow0 = blockRow + ty * TILEDIM_M;
     int threadCol0 = blockCol + tx * TILEDIM_N;
     
 
-    _FTYPE_ c[TILEDIM_M][TILEDIM_N] = {0.0};
+    _FTYPE_ cReg[TILEDIM_M][TILEDIM_N] = {0.0};
     _FTYPE_ aReg[TILEDIM_M] = {0.0};
     _FTYPE_ bReg[TILEDIM_N] = {0.0};
 
-    for (int kk = 0; kk < (N + TILESCALE_K - 1) / TILESCALE_K ; kk++){
-        int a_col = kk * TILESCALE_K, b_row = kk * TILESCALE_K;
 
-        for (int r = ty; r < TILESCALE_K; r += (TILESCALE_K / TILEDIM_K)) {
-            for (int ccol = tx; ccol < TILESCALE_N; ccol += (TILESCALE_N / TILEDIM_N)) {
-                int aRow = blockRow + r;
-                int aCol = a_col + ccol;
-                As[r * TILESCALE_M + ccol] =
-                    (aRow < N && aCol < N) ? A[aRow * N + aCol] : (_FTYPE_)0;
-                    
-                int bRow = b_row + r;
-                int bCol = blockCol + ccol;
-                Bs[r * TILESCALE_N + ccol] =
-                    (bRow < N && bCol < N) ? B[bRow * N + bCol] : (_FTYPE_)0;
+    for (int blockID = 0; blockID < N; blockID += TILESCALE_K) {
+        //load A into shared memory
+        for (int i = 0; i < TILEDIM_M; i++) {
+            for (int j = 0; j < TILEDIM_K; j++) {
+                int globalRow = threadRow0 + i;
+                int globalCol = blockID + tx * TILEDIM_K + j;
+                int smRow = ty * TILEDIM_M + i;
+                int smCol = tx * TILEDIM_K + j;
+                if (globalRow < N && globalCol < N) {
+                    As[smRow * TILESCALE_K + smCol] = A[globalRow * N + globalCol];
+                } else {
+                    As[smRow * TILESCALE_K + smCol] = (_FTYPE_)0;
+                }
+            }
+        }
+        //load B into shared memory
+        for (int i = 0; i < TILEDIM_K; i++) {
+            for (int j = 0; j < TILEDIM_N; j++) {
+                int globalRow = blockID + ty * TILEDIM_K + i;
+                int globalCol = threadCol0 + j;
+                int smRow = ty * TILEDIM_K + i;
+                int smCol = tx * TILEDIM_N + j;
+                if (globalRow < N && globalCol < N) {
+                    Bs[smRow * TILESCALE_N + smCol] = B[globalRow * N + globalCol];
+                } else {
+                    Bs[smRow * TILESCALE_N + smCol] = (_FTYPE_)0;
+                }
             }
         }
         __syncthreads();
-
+        
         #pragma unroll
-        for (int k = 0; k < TILESCALE_K; ++k) {
-
+        for (int kk = 0; kk < TILESCALE_K; ++kk) {
             #pragma unroll
             for (int mi = 0; mi < TILEDIM_M; ++mi) {
-                int r = (ty * TILEDIM_M + mi);
-                aReg[mi] = As[r * TILESCALE_K + k];
+                aReg[mi] = As[(ty * TILEDIM_M + mi) * TILESCALE_K + kk];
             }
 
             #pragma unroll
-            for (int nj = 0; nj < TILEDIM_N; ++nj) {
-                int ccol = (tx * TILEDIM_N + nj);
-                bReg[nj] = Bs[k * TILESCALE_N + ccol];
+            for (int nj = 0; nj < TILEDIM_M; ++nj) {
+                bReg[nj] = Bs[kk * TILESCALE_N + (tx * TILEDIM_N + nj)];
             }
-
             #pragma unroll
             for (int mi = 0; mi < TILEDIM_M; ++mi) {
                 #pragma unroll
                 for (int nj = 0; nj < TILEDIM_N; ++nj) {
-                    c[mi][nj] = fmaf(aReg[mi], bReg[nj], c[mi][nj]);
+                    cReg[mi][nj] = fmaf(aReg[mi], bReg[nj], cReg[mi][nj]);
                 }
             }
-        }
-        __syncthreads(); 
+        
+        __syncthreads();
     }
-
     #pragma unroll
     for (int mi = 0; mi < TILEDIM_M; ++mi) {
         int gr = + + mi;
@@ -100,7 +107,7 @@ __global__ void matMul(int N, _FTYPE_ *C, _FTYPE_ *A, _FTYPE_ *B) {
         #pragma unroll
         for (int nj = 0; nj < TILEDIM_N; ++nj) {
             int gc = threadCol0 + nj;
-            if (gc < N) C[gr * N + gc] = c[mi][nj];
+            if (gc < N) C[gr * N + gc] = cReg[mi][nj];
         }
     }
 }
