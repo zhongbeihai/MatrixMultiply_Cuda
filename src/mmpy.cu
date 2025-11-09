@@ -18,6 +18,8 @@
 #include <assert.h>
 #include <iostream>
 
+using namespace std;
+
 //  include the kernel
 #ifdef TARGET_T4
 #include "../src_todo_T4/mmpy_kernel.cu"
@@ -192,11 +194,11 @@ int main(int argc, char **argv)
     checkCUDAError("Error allocating device memory for matrix B");
     cudaMalloc((void **)&d_C, n2);
     checkCUDAError("Error allocating device memory for matrix C");
-    cudaMemset((void **)d_A, -99, n2);
+    cudaMemset(d_A, -99, n2);
     checkCUDAError("Error initializing device memory matrix A");
-    cudaMemset((void **)d_B, -99, n2);
+    cudaMemset(d_B, -99, n2);
     checkCUDAError("Error initializing device memory matrix B");
-    cudaMemset((void **)d_C, 0, n2);
+    cudaMemset(d_C, 0, n2);
     checkCUDAError("Error clearing device memory matrix C");
 
     // copy host memory to device
@@ -223,12 +225,12 @@ int main(int argc, char **argv)
     cudaFuncSetCacheConfig(matMul, Preference);
 
     #ifdef TARGET_T4
-    cudaFuncSetAttribute(matMul, cudaFuncAttributePreferredSharedMemoryCarveout,
-			 cudaSharedmemCarveoutMaxShared);
-    checkCUDAError("Error seting shared memory to 64K carveout");
-    cudaFuncSetAttribute(matMul, cudaFuncAttributeMaxDynamicSharedMemorySize,
-			 1024 * 64);
-    checkCUDAError("Error seting shared memory to 64K");
+    // cudaFuncSetAttribute(matMul, cudaFuncAttributePreferredSharedMemoryCarveout,
+	// 		 cudaSharedmemCarveoutMaxShared);
+    // checkCUDAError("Error seting shared memory to 64K carveout");
+    // cudaFuncSetAttribute(matMul, cudaFuncAttributeMaxDynamicSharedMemorySize,
+	// 		 1024 * 64);
+    // checkCUDAError("Error seting shared memory to 64K");
     #endif
 
 
@@ -261,7 +263,7 @@ int main(int argc, char **argv)
 #else // !CUBLAS_TEST
     for (int r = 0; r < SCALE * reps; r++)
         #ifdef TARGET_T4
-            matMul<<<grid, threads, 64 *1024>>>(n, d_C, d_A, d_B);
+            matMul<<<grid, threads>>>(n, d_C, d_A, d_B);
         #endif
 #endif
 
@@ -289,10 +291,10 @@ int main(int argc, char **argv)
     printf("Device computation time: %f sec. [%f gflops]\n", t_device, gflops_d);
     perfString(n, ntx, nty, reps, t_host, gflops_h, t_device, gflops_d, do_host, prefer_l1, use_rand, use_bt, use_shm_double);
 
-    cudaMemset((void **)d_C, 0, n2);
+    cudaMemset(d_C, 0, n2);
     checkCUDAError("Error clearing device memory matrix C");
     #ifdef TARGET_T4
-    matMul<<<grid, threads, 64 * 1024>>>(n, d_C, d_A, d_B);
+    matMul<<<grid, threads>>>(n, d_C, d_A, d_B);
     #endif
     cudaDeviceSynchronize();
     checkCUDAError("Error in matrixMul kernel");
