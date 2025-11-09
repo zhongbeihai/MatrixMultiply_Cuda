@@ -41,9 +41,8 @@ __global__ void matMul(int N, _FTYPE_ *C, _FTYPE_ *A, _FTYPE_ *B) {
     _FTYPE_ *As_pong = sharedmm + tile_size;
     _FTYPE_ *Bs_pong = sharedmm + tile_size + tileA_size;
 
-    // working on C[I, J]
-    int I = BLOCKSIZE * by + ty;
-    int J = BLOCKSIZE * bx + tx;
+    int tx = threadIdx.x, ty = threadIdx.y;
+    int bx = blockIdx.x, by = blockIdx.y;
 
     int blockRow = by * TILEDIM_M;
     int blockCol = bx * TILEDIM_N;
@@ -170,6 +169,5 @@ __global__ void matMul(int N, _FTYPE_ *C, _FTYPE_ *A, _FTYPE_ *B) {
             if (gc < N) C[gr * N + gc] = cReg[mi][nj];
         }
     }
-
 }
 #endif
