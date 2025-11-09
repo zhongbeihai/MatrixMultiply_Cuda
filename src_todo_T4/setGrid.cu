@@ -18,9 +18,9 @@
 
 
 void setGrid(int n, dim3& blockDim, dim3& gridDim) {
-    blockDim.x = TILESCALE_N / TILEDIM_N;
-    blockDim.y = TILESCALE_M / TILEDIM_M;
+    blockDim.x = TILEDIM_N / TILESCALE_N;
+    blockDim.y = TILEDIM_M / TILESCALE_M;
 
-    gridDim.x = (n + TILESCALE_N - 1) / TILESCALE_N;
-    gridDim.y = (n + TILESCALE_M - 1) / TILESCALE_M;
+    gridDim.x = (n + TILEDIM_N - 1) / TILEDIM_N;
+    gridDim.y = (n + TILEDIM_M - 1) / TILEDIM_M;
 }
