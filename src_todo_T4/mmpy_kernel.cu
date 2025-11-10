@@ -6,6 +6,7 @@
 #include "../src/types.h"
 #include "mytypes.h"
 #include <cublas_v2.h>
+#include <stdlib.h>
 using namespace std;
 
 #include <stdio.h>
@@ -294,3 +295,64 @@ __global__ void matMul(int N, _FTYPE_ *C, _FTYPE_ *A, _FTYPE_ *B) {
 }
 
 #endif
+
+#ifdef CUBLAS
+namespace
+{
+inline void checkCublas(cublasStatus_t status, const char *where)
+{
+    if (status != CUBLAS_STATUS_SUCCESS)
+    {
+        printf("cuBLAS error at %s (code %d)\n", where, static_cast<int>(status));
+        cudaDeviceReset();
+        exit(EXIT_FAILURE);
+    }
+}
+} // namespace
+
+void matMul_cublas(int N, _FTYPE_ *C, _FTYPE_ *A, _FTYPE_ *B)
+{
+    cublasHandle_t handle;
+    checkCublas(cublasCreate(&handle), "cublasCreate");
+
+#ifndef _DOUBLE
+    const float alpha = 1.0f;
+    const float beta = 0.0f;
+    checkCublas(cublasSgemm(handle,
+                            CUBLAS_OP_N,
+                            CUBLAS_OP_N,
+                            N,
+                            N,
+                            N,
+                            &alpha,
+                            B,
+                            N,
+                            A,
+                            N,
+                            &beta,
+                            C,
+                            N),
+                "cublasSgemm");
+#else
+    const double alpha = 1.0;
+    const double beta = 0.0;
+    checkCublas(cublasDgemm(handle,
+                            CUBLAS_OP_N,
+                            CUBLAS_OP_N,
+                            N,
+                            N,
+                            N,
+                            &alpha,
+                            B,
+                            N,
+                            A,
+                            N,
+                            &beta,
+                            C,
+                            N),
+                "cublasDgemm");
+#endif
+
+    checkCublas(cublasDestroy(handle), "cublasDestroy");
+}
+#endif // CUBLAS
