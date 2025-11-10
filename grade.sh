@@ -1,5 +1,9 @@
 #!/bin/bash
 
+sudo nvidia-smi -pm 1
+sudo nvidia-smi -ac 5001,1590
+sudo nvidia-smi -i 0 -pl 70
+
 N_values=(256 512 1024 1025 2047 2048)
 
 for N in "${N_values[@]}"; do

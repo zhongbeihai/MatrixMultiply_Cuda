@@ -24,5 +24,7 @@
 #define TILESTEP_N 1 // Enter your own values
 #define TILESTEP_K 1 // Enter your own values
 #define TILESTEP_M 1 // Enter your own values
- 
+
+#define PINGPONG
+
 #endif

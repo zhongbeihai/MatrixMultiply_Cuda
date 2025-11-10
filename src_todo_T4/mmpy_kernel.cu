@@ -26,6 +26,129 @@ __global__ void matMul(int N, _FTYPE_ *C, _FTYPE_ *A, _FTYPE_ *B) {
     }
 }
 
+#elif defined(SMEM)
+__global__ void matMul(int N, _FTYPE_ *C, _FTYPE_ *A, _FTYPE_ *B) {
+    int by = blockIdx.y, bx = blockIdx.x;
+    int ty = threadIdx.y, tx = threadIdx.x;
+
+    // working on C[I, J]
+    int I = BLOCKSIZE * by + ty;
+    int J = BLOCKSIZE * bx + tx;
+
+    __shared__ _FTYPE_ As[BLOCKSIZE][BLOCKSIZE];
+    __shared__ _FTYPE_ Bs[BLOCKSIZE][BLOCKSIZE];
+
+    _FTYPE_ acc = 0.0;
+    for (int phrase = 0; phrase < (N + BLOCKSIZE - 1) / BLOCKSIZE; phrase++){
+        int tiledCol = phrase * BLOCKSIZE + tx;
+        int tiledRow = phrase * BLOCKSIZE + ty;
+
+        As[ty][tx] = (I < N && tiledCol < N) ? A[I * N + tiledCol] : (_FTYPE_)0.0;
+        Bs[ty][tx] = (tiledRow < N && J < N) ? B[tiledRow * N + J] : (_FTYPE_)0.0;
+        __syncthreads();
+
+        for (int k = 0; k < BLOCKSIZE; k++){
+            acc += As[ty][k] * Bs[k][tx];
+        }
+        __syncthreads();
+    }
+
+    if (I < N && J < N) {
+        C[I * N + J] = acc;
+    }
+
+}
+
+#elif defined(TWODTILING)
+__launch_bounds__((BLOCKSIZE / TW) * (BLOCKSIZE / TW), 4)
+__global__ void matMul(int N, _FTYPE_ *C, _FTYPE_ *A, _FTYPE_ *B){
+    int by = blockIdx.y, bx = blockIdx.x;
+    int ty = threadIdx.y, tx = threadIdx.x;
+
+    __shared__ _FTYPE_ As[BLOCKSIZE][BLOCKSIZE];
+    __shared__ _FTYPE_ Bs[BLOCKSIZE][BLOCKSIZE];
+
+    _FTYPE_ aReg[TW];
+    _FTYPE_ bReg[TW];
+    _FTYPE_ acc[TW][TW];
+
+    // Each thread computes a TW×TW micro-tile inside the block tile.
+    #pragma unroll
+    for (int mi = 0; mi < TW; ++mi)
+    #pragma unroll
+    for (int nj = 0; nj < TW; ++nj)
+        acc[mi][nj] = (_FTYPE_)0;
+
+    int blockRow = by * BLOCKSIZE;
+    int blockCol = bx * BLOCKSIZE;
+    int threadRow0 = blockRow + ty * TW;
+    int threadCol0 = blockCol + tx * TW;
+
+    int threadsPerDim = blockDim.x; // == blockDim.y == BLOCKSIZE / TW
+    int numTilesK = (N + BLOCKSIZE - 1) / BLOCKSIZE;
+
+    #pragma unroll
+    for (int tile = 0; tile < numTilesK; ++tile) {
+        int aColBase = tile * BLOCKSIZE;
+        int bRowBase = tile * BLOCKSIZE;
+
+    
+        for (int r = ty; r < BLOCKSIZE; r += threadsPerDim) {
+            int globalRowA = blockRow + r;
+            int globalRowB = bRowBase + r;
+
+            for (int c = tx; c < BLOCKSIZE; c += threadsPerDim) {
+                int globalColA = aColBase + c;
+                int globalColB = blockCol + c;
+
+                // Store A tiles transposed (column-major) to match consumption order.
+                As[c][r] = (globalRowA < N && globalColA < N)
+                            ? A[globalRowA * N + globalColA]
+                            : (_FTYPE_)0;
+                // Store B tiles row-major so Bs[k][sharedCol] reads fetch B[k][col].
+                Bs[r][c] = (globalRowB < N && globalColB < N)
+                            ? B[globalRowB * N + globalColB]
+                            : (_FTYPE_)0;
+            }
+        }
+        __syncthreads(); 
+
+        #pragma unroll
+        for (int k = 0; k < BLOCKSIZE; ++k) {
+            #pragma unroll
+            for (int mi = 0; mi < TW; ++mi) {
+                int sharedRow = ty * TW + mi;
+                aReg[mi] = As[k][sharedRow];
+            }
+            #pragma unroll
+            for (int nj = 0; nj < TW; ++nj) {
+                int sharedCol = tx * TW + nj;
+                bReg[nj] = Bs[k][sharedCol];
+            }
+            #pragma unroll
+            for (int mi = 0; mi < TW; ++mi) {
+                #pragma unroll
+                for (int nj = 0; nj < TW; ++nj) {
+                    acc[mi][nj] = fmaf(aReg[mi], bReg[nj], acc[mi][nj]);
+                }
+            }
+        }
+        __syncthreads();
+    }
+
+    #pragma unroll
+    for (int mi = 0; mi < TW; ++mi) {
+        int globalRow = threadRow0 + mi;
+        if (globalRow >= N) continue;
+        #pragma unroll
+        for (int nj = 0; nj < TW; ++nj) {
+            int globalCol = threadCol0 + nj;
+            if (globalCol < N)
+                C[globalRow * N + globalCol] = acc[mi][nj];
+        }
+    }
+}
+
 #else
 //You should be changing the kernel here for the non naive implementation.
 __global__ void matMul(int N, _FTYPE_ *C, _FTYPE_ *A, _FTYPE_ *B) {
@@ -133,11 +256,10 @@ __global__ void matMul(int N, _FTYPE_ *C, _FTYPE_ *A, _FTYPE_ *B) {
                     int globalCol = nextBlockID + tx * TILESCALE_K + j;
                     int smRow = ty * TILESCALE_M + i;
                     int smCol = tx * TILESCALE_K + j;
-                    if (globalRow < N && globalCol < N) {
-                        As_next[smRow * TILEDIM_K + smCol] = A[globalRow * N + globalCol];
-                    } else {
-                        As_next[smRow * TILEDIM_K + smCol] = (_FTYPE_)0;
-                    }
+                    
+                    As_next[smRow * TILEDIM_K + smCol] = (globalRow < N && globalCol < N) ? 
+                                                    A[globalRow * N + globalCol] : (_FTYPE_)0;
+                
                 }
             }
             //load B into shared memory (next buffer)
@@ -148,11 +270,10 @@ __global__ void matMul(int N, _FTYPE_ *C, _FTYPE_ *A, _FTYPE_ *B) {
                     int globalCol = threadCol0 + j;
                     int smRow = ty * TILESCALE_K + i;
                     int smCol = tx * TILESCALE_N + j;
-                    if (globalRow < N && globalCol < N) {
-                        Bs_next[smRow * TILEDIM_N + smCol] = B[globalRow * N + globalCol];
-                    } else {
-                        Bs_next[smRow * TILEDIM_N + smCol] = (_FTYPE_)0;
-                    }
+                    
+                    Bs_next[smRow * TILEDIM_N + smCol] = (globalRow < N && globalCol < N) ? 
+                                                    B[globalRow * N + globalCol] : (_FTYPE_)0;
+                    
                 }
             }
         }
