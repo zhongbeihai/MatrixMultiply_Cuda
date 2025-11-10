@@ -5,6 +5,7 @@
 #include "../src/utils.h"
 #include "../src/types.h"
 #include "mytypes.h"
+#include <cublas_v2.h>
 using namespace std;
 
 #include <stdio.h>
@@ -291,4 +292,5 @@ __global__ void matMul(int N, _FTYPE_ *C, _FTYPE_ *A, _FTYPE_ *B) {
         }
     }
 }
+
 #endif

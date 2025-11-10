@@ -291,9 +291,11 @@ int main(int argc, char **argv)
 
     cudaMemset((void **)d_C, 0, n2);
     checkCUDAError("Error clearing device memory matrix C");
-    #ifdef TARGET_T4
+#if defined(CUBLAS)
+    matMul_cublas(n, d_C, d_A, d_B);
+#elif defined(TARGET_T4)
     matMul<<<grid, threads, 64 * 1024>>>(n, d_C, d_A, d_B);
-    #endif
+#endif
     cudaDeviceSynchronize();
     checkCUDAError("Error in matrixMul kernel");
     cudaMemcpy(h_C, d_C, n2, cudaMemcpyDeviceToHost);
