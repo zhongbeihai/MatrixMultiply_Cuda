@@ -5,6 +5,7 @@ sudo nvidia-smi -ac 5001,1590
 sudo nvidia-smi -i 0 -pl 70
 
 N_values=(256 512 1024 1025 2047 2048)
+# N_values=(255 256 512 768 1023 1024 1025 2047 2048 2049 4095 4096)
 
 get_define() {
     local macro=$1

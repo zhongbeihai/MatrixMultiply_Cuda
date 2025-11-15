@@ -1,0 +1,14 @@
+Persistence mode is already Enabled for GPU 00000000:00:1E.0.
+All done.
+Applications clocks set to "(MEM 5001, SM 1590)" for GPU 00000000:00:1E.0
+All done.
+Power limit for GPU 00000000:00:1E.0 was set to 70.00 W from 70.00 W.
+All done.
+TILESCALE -> M: 8, N: 4, K: 2
+TILEDIM   -> M: 128, N: 128, K: 32
+N: 256, GFLOPS: 518.561121
+N: 512, GFLOPS: 2182.399509
+N: 1024, GFLOPS: 3887.440334
+N: 1025, GFLOPS: 2802.249996
+N: 2047, GFLOPS: 4229.689408
+N: 2048, GFLOPS: 4418.596870
