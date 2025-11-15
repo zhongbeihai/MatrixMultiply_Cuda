@@ -356,3 +356,4 @@ void matMul_cublas(int N, _FTYPE_ *C, _FTYPE_ *A, _FTYPE_ *B)
     checkCublas(cublasDestroy(handle), "cublasDestroy");
 }
 #endif // CUBLAS
+
